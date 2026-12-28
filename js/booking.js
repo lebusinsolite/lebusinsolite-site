@@ -40,8 +40,13 @@ function isBefore(a, b) { return toISO(a) < toISO(b); }
 function isSame(a, b)   { return toISO(a) === toISO(b); }
 
 function isPast(d) {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  return d < today;
+  const now = new Date();
+  const todayMidnight = new Date(now);
+  todayMidnight.setHours(0, 0, 0, 0);
+  if (d < todayMidnight) return true;
+  // Aujourd'hui est réservable jusqu'à midi seulement
+  if (toISO(d) === toISO(now) && now.getHours() >= 12) return true;
+  return false;
 }
 
 function nights() {
@@ -138,7 +143,12 @@ function buildMonth(month) {
     const blocked = state.blocked.has(iso);
     const past = isPast(date);
 
-    if (past || blocked) {
+    // Un jour bloqué peut être sélectionné comme checkout :
+    // le client part ce jour-là, il n'occupe pas la nuit suivante.
+    const isSelectingCheckout = !!(state.checkin && !state.checkout);
+    const canBeCheckout = isSelectingCheckout && state.checkin && isBefore(state.checkin, date);
+
+    if (past || (blocked && !canBeCheckout)) {
       btn.disabled = true;
       btn.classList.add(blocked ? 'is-blocked' : 'is-past');
     } else {
